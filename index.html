@@ -419,8 +419,58 @@
     background:radial-gradient(70% 45% at 50% -8%,rgba(2,151,222,.30) 0%,rgba(2,151,222,0) 70%),
                radial-gradient(80% 45% at 50% 112%,rgba(252,115,77,.36) 0%,rgba(252,115,77,0) 72%),
                radial-gradient(40% 30% at 100% 0%,rgba(252,115,77,.14) 0%,rgba(252,115,77,0) 70%);}
+
+  /* ---- Christmas (December only; see the <head> script). Decoration only: pointer-events:none, no layout shift,
+     honours prefers-reduced-motion, and the snow has an off switch (the snowflake button, remembered per device). ---- */
+  :root{ --xmas-red:#ff4d5e; --xmas-green:#34c77b; }
+  .xmas-only{display:none;}
+  html.xmas .xmas-only{display:revert;}
+  html.xmas .xmas-hide{display:none;}
+  html.xmas #navSnow{padding:3px 11px;font-size:14px;line-height:1;}  /* slim, so the header is no taller than without it */
+  html.xmas-snow-off #navSnow{opacity:.55;}
+
+  /* a string of twinkling lights along the bottom edge of the header: two interleaved sets of bulbs that blink in turn */
+  html.xmas header::before,html.xmas header::after{content:'';position:absolute;left:0;right:0;bottom:-9px;height:10px;pointer-events:none;
+    background-repeat:repeat-x;background-size:160px 10px;filter:drop-shadow(0 0 3px rgba(255,255,255,.4));
+    animation:xmasTwinkle 2.4s ease-in-out infinite;}
+  html.xmas header::before{
+    background-image:radial-gradient(circle at 10px 5px,var(--xmas-red) 0 3.5px,transparent 4.5px),radial-gradient(circle at 90px 5px,var(--xmas-green) 0 3.5px,transparent 4.5px);}
+  html.xmas header::after{animation-delay:-1.2s;
+    background-image:radial-gradient(circle at 50px 5px,var(--orange) 0 3.5px,transparent 4.5px),radial-gradient(circle at 130px 5px,#5cc4f7 0 3.5px,transparent 4.5px);}
+  @keyframes xmasTwinkle{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+  /* the banner: a greeting above the headline, and a scalloped snow drift along its bottom edge */
+  .xmas-greeting{font-size:11px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.92);margin-bottom:12px;}
+  html.xmas .trail-banner-wrap{position:relative;}
+  html.xmas .trail-banner-wrap::after{content:'';position:absolute;left:0;right:0;bottom:0;height:15px;pointer-events:none;
+    background:radial-gradient(ellipse 34px 13px at 50% 100%,#eef6ff 0 92%,transparent 100%) 0 0/68px 100% repeat-x;opacity:.95;}
+  @media (max-width:520px){ .xmas-greeting{letter-spacing:.14em;font-size:10px;} }
+
+  /* falling snow: a fixed layer under the header and any dialog, over the page; flakes never take clicks */
+  #xmasSnow{position:fixed;inset:0;z-index:15;pointer-events:none;overflow:hidden;}
+  #xmasSnow i{position:absolute;top:-12px;left:var(--x);width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:var(--o);
+    will-change:transform;animation:xmasFall var(--d) linear var(--delay) infinite;}
+  @keyframes xmasFall{from{transform:translate3d(0,-5vh,0);}to{transform:translate3d(var(--dx),108vh,0);}}
+  html.xmas-snow-off #xmasSnow{display:none;}
+  @media (prefers-reduced-motion:reduce){
+    #xmasSnow{display:none;}
+    html.xmas header::before,html.xmas header::after{animation:none;}
+  }
+  @media print{ #xmasSnow,html.xmas header::before,html.xmas header::after,html.xmas .trail-banner-wrap::after{display:none;} }
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3.10.0/notyf.min.css">
+<script>
+// Christmas, December only. This sets html.xmas for the whole of December (local date), so everything festive
+// switches itself off on 1 January with nothing to remember. ?xmas=1 previews it any time, ?xmas=0 forces it off.
+(function(){
+  try{
+    var q = (location.search.match(/[?&]xmas=(\w+)/) || [])[1];
+    var on = (q === '1' || q === 'on') ? true : (q === '0' || q === 'off') ? false : new Date().getMonth() === 11;
+    if(on) document.documentElement.classList.add('xmas');
+    if(localStorage.getItem('xmasSnow') === 'off') document.documentElement.classList.add('xmas-snow-off');
+  }catch(e){}
+})();
+</script>
 </head>
 <body>
 
@@ -434,6 +484,7 @@
     <button id="navMyOrders" onclick="showView('myorders')" style="display:none">My Orders</button>
     <button id="navAdmin" onclick="showView('admin')" style="display:none">Admin</button>
     <button id="navChangePin" onclick="showView('changepin')" style="display:none">Change PIN</button>
+    <button id="navSnow" class="xmas-only" onclick="toggleSnow()" aria-label="Turn the snow off" title="Snow on / off">&#10052;&#xFE0E;</button>
     <span id="userBadge" style="display:none;font-size:11px;color:var(--ink);align-self:center;margin:0 4px;"></span>
     <button id="navLogout" onclick="logout()" style="display:none">Log out</button>
   </nav>
@@ -516,8 +567,9 @@
       <div class="trail-banner-wrap">
         <div class="trail-banner-brand">
           <span class="trail-banner-badge"><img src="https://www.freedomofmovement.co.za/cdn/shop/files/favicon.png?v=1760790002&width=80" alt="" class="trail-banner-icon"></span>
+          <div class="xmas-only xmas-greeting">&#10052;&#xFE0E; Merry Christmas &middot; Ges&euml;ende Kersfees &#10052;&#xFE0E;</div>
           <div class="trail-banner-title">Freedom of <em>movement</em></div>
-          <div class="trail-banner-tag">Stay free &amp; keep moving</div>
+          <div class="trail-banner-tag"><span class="xmas-hide">Stay free &amp; keep moving</span><span class="xmas-only">Happy holidays &mdash; stay free &amp; keep moving</span></div>
         </div>
       </div>
 
@@ -3226,6 +3278,34 @@ function startQuoteRotation(){
   }, 9000);
 }
 startQuoteRotation();
+
+// Christmas (December only): falling snow and the snowflake on/off button. The class that gates all of it is set by the
+// <head> script; reduced-motion users get no snow at all.
+function toggleSnow(){
+  const off = document.documentElement.classList.toggle('xmas-snow-off');
+  try{ localStorage.setItem('xmasSnow', off ? 'off' : 'on'); }catch(e){}
+  const b = document.getElementById('navSnow');
+  if(b) b.setAttribute('aria-label', off ? 'Turn the snow on' : 'Turn the snow off');
+}
+(function startSnow(){
+  const root = document.documentElement;
+  if(!root.classList.contains('xmas')) return;
+  const b = document.getElementById('navSnow');
+  if(b && root.classList.contains('xmas-snow-off')) b.setAttribute('aria-label', 'Turn the snow on');
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div');
+  box.id = 'xmasSnow';
+  box.setAttribute('aria-hidden', 'true');
+  const n = window.innerWidth < 600 ? 22 : 38; // fewer on phones
+  let flakes = '';
+  for(let i = 0; i < n; i++){
+    const d = 9 + Math.random() * 10; // seconds to fall
+    flakes += '<i style="--x:'+(Math.random()*100).toFixed(1)+'%;--s:'+(2 + Math.random()*4).toFixed(1)+'px;--d:'+d.toFixed(1)+
+      's;--delay:-'+(Math.random()*d).toFixed(1)+'s;--dx:'+((Math.random()-.5)*14).toFixed(1)+'vw;--o:'+(.45 + Math.random()*.45).toFixed(2)+'"></i>';
+  }
+  box.innerHTML = flakes;
+  document.body.appendChild(box);
+})();
 
 boot();
 </script>
