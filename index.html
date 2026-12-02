@@ -1445,6 +1445,7 @@ const RAIL_SIZE = 12, RAIL_MIN = 3;
 const RAIL_HANGER = '<svg class="rail-hanger" viewBox="0 0 88 32" fill="none" stroke-linecap="round" stroke-linejoin="round">'+
   '<path d="M44 16V10.5C44 3 53 3 53 9" stroke="#9db4c4" stroke-width="1.8"/>'+
   '<path d="M4 31L44 16L84 31" stroke="#fc734d" stroke-width="2.8"/></svg>';
+const RAIL_HEADWEAR = /\b(cap|hat|beanie|visor|snapback)\b/i;
 let railHasItems = false, railInited = false, railDragMoved = false;
 let railPhotoCount = {}; // photo -> how many SKUs share it (every size of a shoe or tee is its own SKU)
 
@@ -1495,15 +1496,26 @@ function railPicks(){
   const d = new Date();
   let seed = d.getFullYear()*372 + d.getMonth()*31 + d.getDate();
   const rnd = () => (seed = (seed*1664525 + 1013904223) % 4294967296) / 4294967296;
+  const shuffle = l => { for(let i = l.length-1; i > 0; i--){ const j = Math.floor(rnd()*(i+1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   const lists = Object.keys(byCat).sort().map(k => {
-    const l = byCat[k].sort((a,b) => String(a.sku).localeCompare(String(b.sku)));
-    for(let i = l.length-1; i > 0; i--){ const j = Math.floor(rnd()*(i+1)); [l[i], l[j]] = [l[j], l[i]]; }
-    return l;
+    const l = shuffle(byCat[k].sort((a,b) => String(a.sku).localeCompare(String(b.sku))));
+    // Accessories hang alternately: a cap or hat, then something else (socks, sunnies, belts...), and so on
+    if(k === 'Accessories'){
+      const heads = l.filter(p => RAIL_HEADWEAR.test(p.product)), rest = l.filter(p => !RAIL_HEADWEAR.test(p.product));
+      const mixed = [];
+      while(heads.length || rest.length){ if(heads.length) mixed.push(heads.shift()); if(rest.length) mixed.push(rest.shift()); }
+      return {cat: k, items: mixed};
+    }
+    return {cat: k, items: l};
   });
-  // round-robin across categories so the rail is a mix, not twelve bags in a row
+  // round-robin across categories so the rail is a mix, not twelve bags in a row. Accessories take two hangers per
+  // round (caps and hats first) so they get a proper share of the rail.
   const picks = [];
-  while(picks.length < RAIL_SIZE && lists.some(l => l.length)){
-    for(const l of lists){ if(l.length && picks.length < RAIL_SIZE) picks.push(l.shift()); }
+  while(picks.length < RAIL_SIZE && lists.some(l => l.items.length)){
+    for(const l of lists){
+      const take = l.cat === 'Accessories' ? 2 : 1;
+      for(let n = 0; n < take && l.items.length && picks.length < RAIL_SIZE; n++) picks.push(l.items.shift());
+    }
   }
   return picks;
 }
